@@ -620,64 +620,15 @@ void __declspec(naked) NumPlateElemsDeclr()
 	}
 }
 
-// Temporary diagnostics for native recursive enumeration. The log is written
-// beside Crashday.exe; this does not participate in file discovery.
-static void NumPlate_NativeLog(const char* format, ...)
-{
-    char exePath[MAX_PATH] = {};
-    const DWORD pathLength = GetModuleFileNameA(nullptr, exePath, MAX_PATH);
-    if (pathLength == 0 || pathLength >= MAX_PATH)
-        return;
-
-    char* separator = std::strrchr(exePath, '\\');
-    if (!separator)
-        separator = std::strrchr(exePath, '/');
-    if (!separator)
-        return;
-
-    *(separator + 1) = '\0';
-    char logPath[MAX_PATH] = {};
-    if (sprintf_s(logPath, sizeof(logPath), "%sXNumPlateNative.log", exePath) < 0)
-        return;
-
-    char line[1024] = {};
-    va_list args;
-    va_start(args, format);
-    const int count = vsnprintf_s(line, sizeof(line), _TRUNCATE, format, args);
-    va_end(args);
-    if (count < 0)
-        return;
-
-    const size_t lineLength = std::strlen(line);
-    if (lineLength + 2 >= sizeof(line))
-        return;
-    line[lineLength] = '\r';
-    line[lineLength + 1] = '\n';
-
-    HANDLE file = CreateFileA(logPath, FILE_APPEND_DATA,
-        FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
-        FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return;
-
-    DWORD written = 0;
-    WriteFile(file, line, static_cast<DWORD>(lineLength + 2), &written, nullptr);
-    CloseHandle(file);
-}
-
-// Crashday 2006 native directory API.
-// The original number-plate menu in sub_51E730 uses this same iterator for
-// TEXTURES/numplate. Any installed virtual-filesystem overlay can participate
-// through the game's normal file-search calls; this plugin stays unaware of it.
 static __declspec(naked) void __cdecl NumPlate_GameStringInit(void*, const char*)
 {
     __asm
     {
         push ebx
         mov eax, [esp + 8]
-        mov edx, [esp + 0Ch]
-        mov ebx, 0FFFFFFFFh
-        push 069586Ch
+        mov edx, [esp + 0xC]
+        mov ebx, -1
+        push 0x69586C
         call dword ptr [esp]
         add esp, 4
         pop ebx
@@ -707,8 +658,8 @@ static __declspec(naked) void __cdecl NumPlate_GameSetSubdirectory(void*, void*)
         push ebx
         mov ecx, [esp + 8]
         mov eax, ecx
-        mov edx, [esp + 0Ch]
-        push 0672700h
+        mov edx, [esp + 0xC]
+        push 0x672700
         call dword ptr [esp]
         add esp, 4
         pop ebx
@@ -722,7 +673,7 @@ static __declspec(naked) void* __cdecl NumPlate_GameOpenDirectory(const char*)
     {
         push ebx
         mov eax, [esp + 8]
-        push 0696A88h
+        push 0x696A88
         call dword ptr [esp]
         add esp, 4
         pop ebx
@@ -736,7 +687,7 @@ static __declspec(naked) void* __cdecl NumPlate_GameNextDirectoryEntry(void*)
     {
         push ebx
         mov eax, [esp + 8]
-        push 0696A98h
+        push 0x696A98
         call dword ptr [esp]
         add esp, 4
         pop ebx
@@ -751,7 +702,7 @@ static __declspec(naked) void __cdecl NumPlate_GameCloseDirectory(void*)
         push ebx
         mov eax, [esp + 8]
         xor edx, edx
-        push 0696B48h
+        push 0x696B48
         call dword ptr [esp]
         add esp, 4
         pop ebx
@@ -761,12 +712,10 @@ static __declspec(naked) void __cdecl NumPlate_GameCloseDirectory(void*)
 
 static bool NumPlate_UseGameTextureDirectory()
 {
-    // dword_7E5FF0 is the CrashdayDirectory object used by the original game code.
     void* gameDirectory = *reinterpret_cast<void**>(0x7E5FF0);
     if (!gameDirectory)
         return false;
 
-    // sub_69586C/sub_6959C9 construct and destroy the game's own string type.
     alignas(4) unsigned char gamePath[0x40] = {};
     NumPlate_GameStringInit(gamePath, "TEXTURES");
     NumPlate_GameSetSubdirectory(gameDirectory, gamePath);
@@ -825,36 +774,24 @@ static void NumPlate_EnumerateGameDirectoryRecursive(
     const std::string& relativePath,
     unsigned int depth = 0)
 {
-    // Guard against malformed/cyclic directory trees.
+
     if (depth > 32)
     {
-        NumPlate_NativeLog("DEPTH-LIMIT depth=%u path=%s", depth, gamePath.c_str());
         return;
     }
 
-    // The game's other directory enumerators pass directory paths with a
-    // trailing separator (for example ../cars/ and ../tracks/). Keep the
-    // vanilla root argument unchanged, but terminate recursive child paths.
     std::string openPath = gamePath;
     if (depth != 0 && !openPath.empty() &&
         openPath.back() != '/' && openPath.back() != '\\')
         openPath.push_back('/');
 
-    NumPlate_NativeLog("OPEN depth=%u path=%s relative=%s",
-        depth, openPath.c_str(), relativePath.c_str());
-
     void* directory = NumPlate_GameOpenDirectory(openPath.c_str());
     if (!directory && openPath != gamePath)
     {
-        // Some native directory calls accept a terminated path, others may
-        // require the caller's original form. Try both without changing the
-        // virtual directory context.
-        NumPlate_NativeLog("OPEN-RETRY depth=%u path=%s", depth, gamePath.c_str());
         directory = NumPlate_GameOpenDirectory(gamePath.c_str());
     }
     if (!directory)
     {
-        NumPlate_NativeLog("OPEN-FAILED depth=%u path=%s", depth, openPath.c_str());
         return;
     }
 
@@ -872,7 +809,6 @@ static void NumPlate_EnumerateGameDirectoryRecursive(
         const char* entryNamePtr = reinterpret_cast<const char*>(record + 0x1E);
         if (!entryNamePtr || !entryNamePtr[0])
         {
-            NumPlate_NativeLog("ENTRY-EMPTY depth=%u attr=%02X", depth, attributes);
             continue;
         }
 
@@ -881,9 +817,6 @@ static void NumPlate_EnumerateGameDirectoryRecursive(
             continue;
 
         const bool isDirectory = (attributes & 0x10) != 0;
-        NumPlate_NativeLog("ENTRY depth=%u path=%s name=%s attr=%02X directory=%u",
-            depth, openPath.c_str(), entryName.c_str(), attributes,
-            isDirectory ? 1u : 0u);
 
         if (isDirectory)
         {
@@ -910,19 +843,13 @@ static void NumPlate_EnumerateGameDirectoryRecursive(
         if (after > before)
         {
             ++textureCount;
-            NumPlate_NativeLog("TEXTURE relative=%s/%s",
-                relativePath.c_str(), entryName.c_str());
         }
     }
 
     NumPlate_GameCloseDirectory(directory);
-    NumPlate_NativeLog("CLOSE depth=%u path=%s entries=%u dirs=%u textures=%u",
-        depth, openPath.c_str(), entryCount, directoryCount, textureCount);
 
     for (const auto& child : subdirectories)
     {
-        NumPlate_NativeLog("RECURSE parent=%s child=%s relative=%s",
-            openPath.c_str(), child.gamePath.c_str(), child.relativePath.c_str());
         NumPlate_EnumerateGameDirectoryRecursive(
             child.gamePath, child.relativePath, depth + 1);
     }
@@ -941,26 +868,14 @@ void NumPlate_MainFunc()
 
 	curcar = injector::ReadMemory<short>(0x78ED16, true);
 
-	// Use the same native virtual-directory lookup as the original game:
-	// set TEXTURES, then enumerate numplate through sub_696A88, sub_696A98, and sub_696B48.
-	// No physical paths or external loader settings are accessed.
 	if (*reinterpret_cast<void**>(0x7E5FF0) != nullptr)
 	{
 		if (getnumplates == false)
 		{
 			if (NumPlate_UseGameTextureDirectory())
 			{
-				NumPlate_NativeLog("BEGIN root=TEXTURES/%s", sel_numplates_game_dir);
 				NumPlate_EnumerateGameDirectoryRecursive(sel_numplates_game_dir, "");
-				NumPlate_NativeLog("DONE plates L=%u S=%u U=%u",
-					static_cast<unsigned>(sel_numplates_l.size()),
-					static_cast<unsigned>(sel_numplates_s.size()),
-					static_cast<unsigned>(sel_numplates_u.size()));
 				getnumplates = true;
-			}
-			else
-			{
-				NumPlate_NativeLog("ERROR TEXTURES virtual directory is null");
 			}
 		}
 		if (getnumplates == true)
