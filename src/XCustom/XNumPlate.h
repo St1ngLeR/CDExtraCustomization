@@ -966,14 +966,18 @@ void __declspec(naked) a_NumPlate_MainFunc()
 	}
 }
 
+bool numplate_visibility;
+bool nitrocolor_visibility;
+bool colorsel_visibility;
+
 static void ExtraCustomBtns_Handler()
 {
 	std::string cur_list_level = GetString(injector::ReadMemory<void*>(0x795D28));
 	std::string cur_group = GetString(injector::ReadMemory<void*>(injector::ReadMemory<DWORD>(injector::ReadMemory<DWORD>(0x78D65C) + 0x248)));
 
-	bool numplate_visibility = cur_list_level == "toplevel" == !numplate_window == (*(uint8_t*)0x795D1C || *(uint8_t*)0x7CD0E0) && cur_group != "colorsel";
-	bool nitrocolor_visibility = nitrocolor_window;
-	bool colorsel_visibility = cur_group == "colorsel" == !nitrocolor_window;
+	numplate_visibility = cur_list_level == "toplevel" == !numplate_window && cur_group != "colorsel" && (*(uint8_t*)0x795D1C || *(uint8_t*)0x7CD0E0);
+	nitrocolor_visibility = nitrocolor_window;
+	colorsel_visibility = cur_group == "colorsel" == !nitrocolor_window;
 
 	bool enabled_state = (*(DWORD*)p_Curr3DModel != NULL && *(DWORD*)p_CDNetwork != NULL) || (*(DWORD*)p_CDNetwork == NULL);
 
