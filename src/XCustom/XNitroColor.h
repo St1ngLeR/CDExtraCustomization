@@ -1713,7 +1713,7 @@ static uintptr_t CallTarget(uintptr_t site, uint8_t opcode)
     return site + 5 + (intptr_t)rel;
 }
 
-static bool WriteBytes(uintptr_t site, const void* bytes, size_t size)
+static bool WriteBytes2(uintptr_t site, const void* bytes, size_t size)
 {
     if (!site)
         return false;
@@ -1737,7 +1737,7 @@ static bool WriteJump(uintptr_t site, void* target, unsigned char oldBytes[9], u
     const int32_t rel = (int32_t)((uintptr_t)target - (site + 5));
     memcpy(oldBytes, (const void*)site, size);
     memcpy(&patch[1], &rel, sizeof(rel));
-    return WriteBytes(site, patch, size);
+    return WriteBytes2(site, patch, size);
 }
 
 static bool WriteDword(uintptr_t site, uint32_t value, uint32_t* oldValue)
@@ -1745,7 +1745,7 @@ static bool WriteDword(uintptr_t site, uint32_t value, uint32_t* oldValue)
     if (!site || !oldValue)
         return false;
     *oldValue = *(const uint32_t*)site;
-    return WriteBytes(site, &value, 4);
+    return WriteBytes2(site, &value, 4);
 }
 
 struct Hook
@@ -1781,9 +1781,9 @@ static uint32_t gOldColorsClose = 0;
 static void NitroColor_RemoveHooks()
 {
     if (*(const uint32_t*)0x537184 == (uint32_t)(uintptr_t)&OnColorsClose)
-        WriteBytes(0x537184, &gOldColorsClose, 4);
+        WriteBytes2(0x537184, &gOldColorsClose, 4);
     if (*(const uint32_t*)0x5370F1 == (uint32_t)(uintptr_t)&OnPaintOpen)
-        WriteBytes(0x5370F1, &gOldPaintOpen, 4);
+        WriteBytes2(0x5370F1, &gOldPaintOpen, 4);
 
     for (int i = gHookCount - 1; i >= 0; --i)
     {
