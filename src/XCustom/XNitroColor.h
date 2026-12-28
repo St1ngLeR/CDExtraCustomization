@@ -1631,6 +1631,11 @@ extern "C" __declspec(naked) void CarParamsHook()
     }
 }
 
+// The 0x44A62D epilogue hook is also the leave point for the PushTex owner
+// scope. Keep this declaration here because XNitroColor.h is included before
+// XPushTex.h in XMain.h.
+extern "C" void __cdecl PushTexLeaveCarSetup();
+
 extern "C" __declspec(naked) void CarReadyHook()
 {
     __asm
@@ -1640,6 +1645,7 @@ extern "C" __declspec(naked) void CarReadyHook()
         push dword ptr[ebp + 06Eh]
         call ReadCarColor
         add esp, 4
+        call PushTexLeaveCarSetup
         popad
         popfd
 

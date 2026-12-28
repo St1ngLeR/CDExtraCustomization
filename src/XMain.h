@@ -1,7 +1,4 @@
-#include <thread>
-#include <mutex>
-#include <chrono>
-#include <unordered_map>
+#include <atomic>
 
 #include "injector/injector.hpp"
 
@@ -10,13 +7,14 @@
 #include "XGlobal.h"
 
 #include "XCustom/XNumPlate.h"
+#include "XCustom/XTuneGroups.h"
+#include "XCustom/XPushTex.h"
 #include "XCustom/XWheels.h"
 #include "XCustom/XDynParts.h"
 #include "XCustom/XCarinfo.h"
 #include "XCustom/XEntitiesList.h"
 #include "XCustom/XFlipFlop.h"
 
-using namespace std::chrono_literals;
 
 namespace
 {
@@ -25,8 +23,6 @@ namespace
 
 void Init()
 {
-	//AllocConsole();
-	//freopen("CONOUT$", "w", stdout);
 
 	injector::WriteMemory<int>(0x536386, 0x9D0, true);
 	injector::WriteMemory<int>(0x537BB0, 0x9D0, true);
@@ -44,6 +40,8 @@ void Init()
 	numplate_filename.reserve(128);
 
 	NitroColor_InstallHooks();
+
+	XTuneGroups_InstallDataHooks();
 
 	XFlipFlop();
 	XWheels();

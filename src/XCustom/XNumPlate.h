@@ -651,7 +651,7 @@ static __declspec(naked) void __cdecl NumPlate_GameStringDestroy(void*)
     }
 }
 
-static __declspec(naked) void __cdecl NumPlate_GameSetSubdirectory(void*, void*)
+static __declspec(naked) int __cdecl NumPlate_GameSetSubdirectory(void*, void*)
 {
     __asm
     {
